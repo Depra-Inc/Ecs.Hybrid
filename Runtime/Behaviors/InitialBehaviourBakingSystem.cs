@@ -2,6 +2,7 @@
 // © 2023-2026 Depra <n.melnikov@depra.org>
 
 using Depra.Ecs.Hybrid.Internal;
+using UnityEngine.Pool;
 #if ENABLE_IL2CPP
 using Unity.IL2CPP.CompilerServices;
 #endif
@@ -16,8 +17,11 @@ namespace Depra.Ecs.Hybrid
 	{
 		void IInitializationSystem.Initialize(IWorldGroup worlds)
 		{
-			foreach (var authoringBehaviour in SceneUtility.FindOnActiveScene<AuthoringBehaviour>())
+			using var authoringBehavioursScope = ListPool<AuthoringBehaviour>.Get(out var authoringBehaviours);
+			SceneUtility.FindOnActiveScene(authoringBehaviours);
+			for (int index = 0, count = authoringBehaviours.Count; index < count; index++)
 			{
+				var authoringBehaviour = authoringBehaviours[index];
 				((IAuthoring)authoringBehaviour)
 					.CreateBaker()
 					.Bake(authoringBehaviour, string.IsNullOrEmpty(authoringBehaviour.WorldName)

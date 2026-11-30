@@ -2,12 +2,12 @@
 // © 2023-2026 Depra <n.melnikov@depra.org>
 
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Depra.Ecs.Hybrid.Internal;
 using Depra.Ecs.QoL;
 using Depra.Ecs.Unity;
 using UnityEngine;
+using UnityEngine.Pool;
 using static Depra.Ecs.Hybrid.RuntimeSceneBakeModule;
 #if ENABLE_IL2CPP
 using Unity.IL2CPP.CompilerServices;
@@ -37,10 +37,8 @@ namespace Depra.Ecs.Hybrid
 
 			var world = UnityWorlds.Default;
 			var entity = world.CreateEntity();
-			world.Pool<BakingEntityRef>().Allocate(entity).Value = gameObject;
+			world.Pool<BakingEntityRef>().Allocate(entity).Value = this;
 		}
-
-		public NestedAccess GetNested() => new(this);
 
 		public bool Unpack(out World world, out Entity entity) => _entity.Unpack(out world, out entity);
 
@@ -71,6 +69,14 @@ namespace Depra.Ecs.Hybrid
 #endif
 		internal readonly struct Backer : IBaker
 		{
+			public static void Bake(AuthoringEntity component, World world)
+			{
+				if (!component._processed)
+				{
+					Bake(component, world, world.CreateEntity());
+				}
+			}
+
 			public static void Bake(AuthoringEntity component, World world, Entity entity)
 			{
 				if (component._processed)
@@ -79,9 +85,16 @@ namespace Depra.Ecs.Hybrid
 				}
 
 				component._entity = world.PackEntityWithWorld(entity);
-				using var access = component.GetNested();
-				foreach (var element in access.Enumerate())
+				using var nestedScope = ListPool<IAuthoring>.Get(out var nested);
+				component.GetComponents(nested);
+				for (int index = 0, count = nested.Count; index < count; index++)
 				{
+					var element = nested[index];
+					if (ReferenceEquals(element, component))
+					{
+						continue;
+					}
+
 					element.CreateBaker().Bake(component, world);
 					if (component._destructionMode == DestructionMode.DESTROY_COMPONENT)
 					{
@@ -98,48 +111,7 @@ namespace Depra.Ecs.Hybrid
 			public Backer(AuthoringEntity component) => _component = component;
 
 			[MethodImpl(MethodImplOptions.AggressiveInlining)]
-			void IBaker.Bake(IAuthoring authoring, World world)
-			{
-				if (!_component._processed)
-				{
-					Bake(_component, world, world.CreateEntity());
-				}
-			}
-		}
-
-#if ENABLE_IL2CPP
-		[Il2CppSetOption(Option.NullChecks, false)]
-		[Il2CppSetOption(Option.ArrayBoundsChecks, false)]
-#endif
-		public readonly struct NestedAccess : IDisposable
-		{
-			private readonly GameObject _gameObject;
-			private readonly IAuthoringEntity _parent;
-			private readonly List<IAuthoring> _nested;
-
-			[MethodImpl(MethodImplOptions.AggressiveInlining)]
-			public NestedAccess(AuthoringEntity parent)
-			{
-				_parent = parent;
-				_gameObject = parent.gameObject;
-				_nested = new List<IAuthoring>();
-			}
-
-			[MethodImpl(MethodImplOptions.AggressiveInlining)]
-			public void Dispose() => _nested.Clear();
-
-			public List<IAuthoring> Enumerate()
-			{
-				_gameObject.GetComponents(_nested);
-
-				var parentIndex = _nested.IndexOf(_parent);
-				if (parentIndex >= 0)
-				{
-					_nested.RemoveAt(parentIndex);
-				}
-
-				return _nested;
-			}
+			void IBaker.Bake(IAuthoring authoring, World world) => Bake(_component, world);
 		}
 	}
 }
