@@ -54,7 +54,7 @@ namespace Depra.Ecs.Hybrid
 				}
 				else
 				{
-					world.Pools[componentType].Allocate(entity, component);
+					pool.Allocate(entity, component);
 				}
 			}
 		}

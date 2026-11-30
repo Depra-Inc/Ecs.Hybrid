@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Depra.Ecs.Hybrid.Internal;
 using UnityEngine;
+using UnityEngine.Pool;
 using static Depra.Ecs.Hybrid.RuntimeSceneBakeModule;
 #if ENABLE_IL2CPP
 using Unity.IL2CPP.CompilerServices;
@@ -72,20 +73,9 @@ namespace Depra.Ecs.Hybrid
 
 			void IBaker.Bake(IAuthoring authoring, World world)
 			{
-				foreach (var component in _aspect.Scoped)
+				if (_aspect._scope)
 				{
-#if ECS_DEBUG
-					if (component == null)
-					{
-						Debug.LogWarning("Component is null.", _aspect);
-						continue;
-					}
-#endif
-					component.CreateBaker().Bake(authoring, world);
-					if (_aspect._destructionMode == DestructionMode.DESTROY_COMPONENT)
-					{
-						Destroy((Component)component);
-					}
+					BakeScope(authoring, world);
 				}
 
 				if (!((IAuthoringEntity)authoring).Unpack(out var entity))
@@ -117,6 +107,21 @@ namespace Depra.Ecs.Hybrid
 				}
 
 				_aspect.FinalizeConversion();
+			}
+
+			private void BakeScope(IAuthoring authoring, World world)
+			{
+				using var scopedComponentsScope = ListPool<IAuthoring>.Get(out var scopedComponents);
+				_aspect._scope.GetComponents(scopedComponents);
+				for (int index = 0, count = scopedComponents.Count; index < count; index++)
+				{
+					var component = scopedComponents[index];
+					component.CreateBaker().Bake(authoring, world);
+					if (_aspect._destructionMode == DestructionMode.DESTROY_COMPONENT)
+					{
+						Destroy((Component)component);
+					}
+				}
 			}
 		}
 	}

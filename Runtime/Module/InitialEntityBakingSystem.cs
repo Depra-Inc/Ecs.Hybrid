@@ -2,6 +2,7 @@
 // © 2023-2026 Depra <n.melnikov@depra.org>
 
 using Depra.Ecs.Hybrid.Internal;
+using UnityEngine.Pool;
 #if ENABLE_IL2CPP
 using Unity.IL2CPP.CompilerServices;
 #endif
@@ -16,9 +17,13 @@ namespace Depra.Ecs.Hybrid
 	{
 		void IPreInitializationSystem.PreInitialize(IWorldGroup worlds)
 		{
-			foreach (var authoringEntity in SceneUtility.FindOnActiveScene<IAuthoringEntity>())
+			var world = worlds.Default;
+			using var authoringEntitiesScope = ListPool<IAuthoringEntity>.Get(out var authoringEntities);
+			SceneUtility.FindOnActiveScene(authoringEntities);
+			for (int index = 0, count = authoringEntities.Count; index < count; index++)
 			{
-				authoringEntity.CreateBaker().Bake(authoringEntity, worlds.Default);
+				var authoringEntity = authoringEntities[index];
+				authoringEntity.CreateBaker().Bake(authoringEntity, world);
 			}
 		}
 	}

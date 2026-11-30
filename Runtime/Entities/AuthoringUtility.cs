@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using Depra.Ecs.Hybrid.Internal;
 using Depra.Ecs.QoL;
 using UnityEngine;
+using UnityEngine.Pool;
 using Object = UnityEngine.Object;
 #if ENABLE_IL2CPP
 using Unity.IL2CPP.CompilerServices;
@@ -90,16 +91,18 @@ namespace Depra.Ecs.Hybrid
 				return;
 			}
 
-			var authoringComponents = _gameObject.GetComponents<IAuthoring>();
-			if (authoringComponents.Length == 0)
+			using var authoringComponentsScope = ListPool<IAuthoring>.Get(out var authoringComponents);
+			_gameObject.GetComponents(authoringComponents);
+			if (authoringComponents.Count == 0)
 			{
 				Debug.LogWarning($"No authoring components found on '{_gameObject.name}'", _gameObject);
 				return;
 			}
 
-			foreach (var authoringComponent in authoringComponents)
+			for (int index = 0, count = authoringComponents.Count; index < count; index++)
 			{
-				authoringComponent.CreateBaker().Bake(this, world);
+				var authoringComponent = authoringComponents[index];
+				authoringComponent.CreateBaker().Bake(authoring, world);
 				if (_destructionMode == DestructionMode.DESTROY_COMPONENT)
 				{
 					Object.Destroy((Component)authoringComponent);

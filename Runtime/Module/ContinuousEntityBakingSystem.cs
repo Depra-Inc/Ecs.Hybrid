@@ -14,28 +14,29 @@ namespace Depra.Ecs.Hybrid
 #endif
 	public sealed class ContinuousEntityBakingSystem : IPreInitializationSystem, IExecutionSystem
 	{
+		private World _world;
 		private EntityQuery _entities;
 		private ComponentPool<BakingEntityRef> _bakingEntities;
 
 		void IPreInitializationSystem.PreInitialize(IWorldGroup worlds)
 		{
-			var world = worlds.Default;
+			_world = worlds.Default;
 			_entities = new EntityQuery(typeof(BakingEntityRef));
-			_entities.Initialize(world);
-			_bakingEntities = world.Pool<BakingEntityRef>();
+			_entities.Initialize(_world);
+			_bakingEntities = _world.Pool<BakingEntityRef>();
 		}
 
 		void IExecutionSystem.Execute()
 		{
 			foreach (var entity in _entities)
 			{
-				var bakingObject = _bakingEntities[entity].Value;
-				if (bakingObject && bakingObject.TryGetComponent(out IAuthoringEntity authoring))
+				var authoringEntity = _bakingEntities[entity].Value;
+				if (authoringEntity)
 				{
-					authoring.CreateBaker().Bake(authoring, _bakingEntities.World);
+					AuthoringEntity.Backer.Bake(authoringEntity, _world);
 				}
 
-				_bakingEntities.World.DeleteEntity(entity);
+				_world.DeleteEntity(entity);
 			}
 		}
 	}
