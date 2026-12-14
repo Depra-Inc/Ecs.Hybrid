@@ -30,7 +30,7 @@ namespace Depra.Ecs.Hybrid
 
 		private void OnEnable()
 		{
-			if (!UnityWorlds.Connected || _processed)
+			if (!UnityWorlds.Connected || IsBaked)
 			{
 				return;
 			}
@@ -39,6 +39,8 @@ namespace Depra.Ecs.Hybrid
 			var entity = world.CreateEntity();
 			world.Pool<BakingEntityRef>().Allocate(entity).Value = this;
 		}
+
+		private bool IsBaked => _processed && _entity.Unpack(out _, out _);
 
 		public bool Unpack(out World world, out Entity entity) => _entity.Unpack(out world, out entity);
 
@@ -71,7 +73,7 @@ namespace Depra.Ecs.Hybrid
 		{
 			public static void Bake(AuthoringEntity component, World world)
 			{
-				if (!component._processed)
+				if (!component.IsBaked)
 				{
 					Bake(component, world, world.CreateEntity());
 				}
@@ -79,7 +81,7 @@ namespace Depra.Ecs.Hybrid
 
 			public static void Bake(AuthoringEntity component, World world, Entity entity)
 			{
-				if (component._processed)
+				if (component.IsBaked)
 				{
 					return;
 				}
